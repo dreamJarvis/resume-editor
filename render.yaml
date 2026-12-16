@@ -1,0 +1,45 @@
+# Render Blueprint for the API server (server/). Docs: https://render.com/docs/blueprint-spec
+# The web app is published separately to GitHub Pages (npm run deploy), built with
+# REACT_APP_API_URL set to this service's onrender.com address.
+services:
+  - type: web
+    name: resume-editor-api
+    runtime: node
+    rootDir: server
+    region: singapore
+    # No plan is given, so Render uses its default for a new web service: the
+    # smallest paid instance. A free instance can't have a disk, and without one
+    # the SQLite database (accounts and saved resumes) is wiped on every restart.
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_PATH
+        value: /var/data/app.db
+      - key: CORS_ORIGIN
+        value: https://dreamjarvis.github.io
+      # Render's load balancer sits in front of the server. Rate limits need each
+      # visitor's address, not the balancer's.
+      - key: TRUST_PROXY
+        value: "1"
+      # No model runs on this server. Reviews use rules unless a visitor adds their
+      # own API key or a model on their computer (the AI settings page). To give
+      # everyone AI reviews, use a hosted open model instead (see README):
+      # LLM_PROVIDER=openai-compatible, LLM_BASE_URL, LLM_API_KEY and LLM_MODEL.
+      - key: LLM_PROVIDER
+        value: none
+      # RapidAPI key for JSearch: listings from LinkedIn, Indeed, Naukri and others.
+      # Can be left empty; jobs then come from Himalayas only.
+      - key: JSEARCH_API_KEY
+        sync: false
