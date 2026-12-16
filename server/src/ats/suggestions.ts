@@ -429,10 +429,25 @@ export function finalise(
 	return suggestions.sort((a, b) => rank[a.severity] - rank[b.severity] || b.impact - a.impact);
 }
 
-/** Drop rule patches that an AI patch already covers (same target), keeping rule advice. */
+/**
+ * Whether a skills fix adds nothing that another one doesn't already add, and is no safer
+ * to apply (a fix that needs confirming never replaces one that doesn't).
+ */
+function addsNothingNew(fix: Suggestion, other: Suggestion): boolean {
+	if (fix.patch?.type !== "addSkills" || other.patch?.type !== "addSkills") return false;
+	if (other.requiresConfirmation && !fix.requiresConfirmation) return false;
+	const theirs = new Set(other.patch.skills.map((s) => canonicalSkill(s).toLowerCase()));
+	return fix.patch.skills.every((s) => theirs.has(canonicalSkill(s).toLowerCase()));
+}
+
+/**
+ * Drop rule patches that an AI patch already covers (same target), keeping rule advice,
+ * and skills fixes that only repeat another one.
+ */
 export function mergeSuggestions(ai: Suggestion[], rules: Suggestion[]): Suggestion[] {
 	const aiTargets = new Set(ai.filter((s) => s.patch && s.patch.type !== "addSkills").map((s) => patchTarget(s.patch!)));
 	const kept = rules.filter((s) => !s.patch || s.patch.type === "addSkills" || !aiTargets.has(patchTarget(s.patch)));
 	const rank = { high: 0, medium: 1, low: 2 };
-	return [...ai, ...kept].sort((a, b) => rank[a.severity] - rank[b.severity] || b.impact - a.impact);
+	const sorted = [...ai, ...kept].sort((a, b) => rank[a.severity] - rank[b.severity] || b.impact - a.impact);
+	return sorted.filter((s, i) => !sorted.slice(0, i).some((earlier) => addsNothingNew(s, earlier)));
 }

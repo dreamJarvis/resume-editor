@@ -253,6 +253,59 @@ test("ATS review applies only the chosen fixes, saves, and reports the new score
 	await waitFor(() => expect(mocked.analyze).toHaveBeenLastCalledWith({ resume: updated, jobDescription: undefined, quick: true }));
 });
 
+test("ticking a fix only unticks fixes that rewrite the same text, and the page says so", async () => {
+	const rewrite = (id: string, title: string, employmentId: number): Suggestion => ({
+		id,
+		title,
+		category: "experience",
+		severity: "medium",
+		detail: "",
+		source: "ai",
+		impact: 2,
+		patch: { type: "setEmploymentDescription", employmentId, value: `• ${title}` },
+		before: "Worked on things.",
+	});
+	mocked.analyze.mockResolvedValue({
+		report: report(60),
+		ai: { used: false },
+		suggestions: [
+			rewrite("verbs", "Start bullets with action verbs", 1),
+			rewrite("numbers", "Add numbers to your results", 1),
+			rewrite("other-job", "Tighten your internship bullets", 2),
+			{ id: "skills", title: "List the skills you already use at work", category: "skills", severity: "medium", detail: "", source: "rules", impact: 2, patch: { type: "addSkills", skills: ["React"] } },
+			{ id: "ai-skills", title: "Add skills used at work", category: "skills", severity: "medium", detail: "", source: "ai", impact: 2, patch: { type: "addSkills", skills: ["React"] } },
+		],
+	});
+
+	renderSignedIn("/resume-editor/review", <AtsReview />);
+	const box = (title: string) => screen.findByRole("checkbox", { name: `Apply: ${title}` });
+
+	// One rewrite per job is ticked to start with; the competing one says why it is not.
+	expect(await box("Start bullets with action verbs")).toBeChecked();
+	expect(await box("Add numbers to your results")).not.toBeChecked();
+	expect(screen.getByText(/Rewrites the same text as “Start bullets with action verbs”, so you can tick only one of them\./)).toBeInTheDocument();
+	expect(screen.getByText(/Rewrites the same text as “Add numbers to your results”/)).toBeInTheDocument();
+	expect(await box("Tighten your internship bullets")).toBeChecked();
+	// Skill fixes only add skills, so they never replace each other.
+	expect(await box("List the skills you already use at work")).toBeChecked();
+	expect(await box("Add skills used at work")).toBeChecked();
+	expect(screen.queryByText(/Rewrites the same text as “(List the skills|Add skills used)/)).not.toBeInTheDocument();
+
+	userEvent.click(await box("Add numbers to your results"));
+	expect(await box("Add numbers to your results")).toBeChecked();
+	expect(await box("Start bullets with action verbs")).not.toBeChecked();
+	// Fixes for other places stay ticked.
+	expect(await box("Tighten your internship bullets")).toBeChecked();
+	expect(await box("List the skills you already use at work")).toBeChecked();
+
+	// Unticking one leaves the rest alone.
+	userEvent.click(await box("List the skills you already use at work"));
+	expect(await box("List the skills you already use at work")).not.toBeChecked();
+	expect(await box("Add skills used at work")).toBeChecked();
+	expect(await box("Add numbers to your results")).toBeChecked();
+	expect(await box("Tighten your internship bullets")).toBeChecked();
+});
+
 test("job cards show the shortlist chance and open the job site in a new tab", async () => {
 	const recommendations: Recommendations = {
 		atsScore: 72,

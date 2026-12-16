@@ -148,7 +148,7 @@ server/              API (Express, SQLite or Turso via libSQL, TypeScript)
 ## Tests
 
 ```bash
-cd server && npm test                 # 106 tests: scoring, parsing (incl. publications), LLM client, matching, API, saving, the database, AI allowance, own keys, local-model relay, job sources
+cd server && npm test                 # 109 tests: scoring, parsing (incl. publications), LLM client, matching, API, saving, the database, AI allowance, own keys, local-model relay, job sources
 npm test -- --watchAll=false          # web app: sign-in, registration, building and uploading in the side panel, preview and PDF, skill groups, publications, applying fixes, unlimited saves, the AI allowance, own-key and local-model setup, the local-model relay, a server with no AI model, job links
 ```
 

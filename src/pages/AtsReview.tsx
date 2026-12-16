@@ -3,6 +3,7 @@
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import RuleIcon from "@mui/icons-material/Rule";
+import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import {
 	Alert,
 	Box,
@@ -32,8 +33,11 @@ import { replaceResume } from "../services/resumeReducers";
 import { IResumeData } from "../services/types";
 import { useResumeData } from "../resume/useResumeData";
 
-/** Where a patch writes; two selected patches must not write to the same place. */
-export function patchTarget(patch: Patch): string {
+/**
+ * The text a patch replaces; two selected patches must not replace the same text.
+ * null for patches that only add (skills), which can all be applied together.
+ */
+export function patchTarget(patch: Patch): string | null {
 	switch (patch.type) {
 		case "setSummary":
 			return "summary";
@@ -42,7 +46,7 @@ export function patchTarget(patch: Patch): string {
 		case "setProjectDescription":
 			return `project:${patch.projectId}`;
 		case "addSkills":
-			return `skills:${patch.skills.join(",")}`;
+			return null;
 		case "setContactLink":
 			return `contact:${patch.field}`;
 	}
@@ -59,11 +63,32 @@ export function defaultSelection(suggestions: Suggestion[]): Set<string> {
 		if (!s.patch || s.requiresConfirmation) continue;
 		if (s.patch.type === "setSummary" && s.before) continue;
 		const target = patchTarget(s.patch);
-		if (targets.has(target)) continue;
-		targets.add(target);
+		if (target !== null) {
+			if (targets.has(target)) continue;
+			targets.add(target);
+		}
 		chosen.add(s.id);
 	}
 	return chosen;
+}
+
+/**
+ * For each fix, the other fixes that rewrite the same text. Each one replaces the whole
+ * summary or description, so only one of them can be applied.
+ */
+export function rivalsOf(fixes: Suggestion[]): Map<string, Suggestion[]> {
+	const byTarget = new Map<string, Suggestion[]>();
+	for (const s of fixes) {
+		const target = s.patch && patchTarget(s.patch);
+		if (!target) continue;
+		byTarget.set(target, [...(byTarget.get(target) ?? []), s]);
+	}
+	const rivals = new Map<string, Suggestion[]>();
+	for (const group of Array.from(byTarget.values())) {
+		if (group.length < 2) continue;
+		for (const s of group) rivals.set(s.id, group.filter((other) => other.id !== s.id));
+	}
+	return rivals;
 }
 
 const severityColor = { high: "error", medium: "warning", low: "default" } as const;
@@ -152,12 +177,15 @@ const SuggestionCard = ({
 	selected,
 	onToggle,
 	onEdit,
+	rivals = [],
 }: {
 	suggestion: Suggestion;
 	selected: boolean;
 	onToggle: () => void;
 	/** For advice the user acts on: open the editor where it applies. */
 	onEdit?: () => void;
+	/** Other fixes that rewrite the same text; ticking this one unticks them. */
+	rivals?: Suggestion[];
 }) => {
 	const [open, setOpen] = useState(false);
 	const applicable = Boolean(suggestion.patch);
@@ -191,6 +219,15 @@ const SuggestionCard = ({
 						<Alert severity='warning' sx={{ mt: 1, py: 0 }}>
 							Only apply this if it is true for you.
 						</Alert>
+					)}
+					{rivals.length > 0 && (
+						<Typography variant='body2' color='text.secondary' sx={{ mt: 1, display: "flex", gap: 0.5, alignItems: "center" }}>
+							<SwapHorizIcon fontSize='small' />
+							<span>
+								Rewrites the same text as {rivals.map((r) => `“${r.title}”`).join(" and ")}, so you can tick only one of
+								them.
+							</span>
+						</Typography>
 					)}
 					{applicable && (
 						<>
@@ -261,15 +298,15 @@ export const AtsReview = () => {
 	const estimated = Math.round(chosen.reduce((sum, s) => sum + s.impact, 0));
 	const advice = useMemo(() => suggestions.filter((s) => !s.patch), [suggestions]);
 	const fixes = useMemo(() => suggestions.filter((s) => s.patch), [suggestions]);
+	const rivals = useMemo(() => rivalsOf(fixes), [fixes]);
 
 	const toggle = (suggestion: Suggestion) => {
 		const next = new Set(selected);
 		if (next.has(suggestion.id)) {
 			next.delete(suggestion.id);
 		} else {
-			// Selecting a fix unselects another fix for the same place.
-			const target = patchTarget(suggestion.patch!);
-			suggestions.forEach((s) => s.patch && s.id !== suggestion.id && patchTarget(s.patch) === target && next.delete(s.id));
+			// Fixes that rewrite the same text replace each other: ticking one unticks the others.
+			for (const rival of rivals.get(suggestion.id) ?? []) next.delete(rival.id);
 			next.add(suggestion.id);
 		}
 		setSelected(next);
@@ -419,7 +456,13 @@ export const AtsReview = () => {
 						</Typography>
 						<Stack spacing={1.5}>
 							{fixes.map((s) => (
-								<SuggestionCard key={s.id} suggestion={s} selected={selected.has(s.id)} onToggle={() => toggle(s)} />
+								<SuggestionCard
+									key={s.id}
+									suggestion={s}
+									selected={selected.has(s.id)}
+									onToggle={() => toggle(s)}
+									rivals={rivals.get(s.id)}
+								/>
 							))}
 							{!fixes.length && <Typography color='text.secondary'>Nothing to apply automatically.</Typography>}
 						</Stack>
