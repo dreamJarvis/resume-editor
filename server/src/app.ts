@@ -87,16 +87,16 @@ export function createApp(deps: AppDeps) {
 
 	const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 
-	const usage = (user: User, stored: StoredResume | null = repo.getResume(user.id)) => ({
-		...usageFor(user, stored),
-		ai: ai.allowance(user),
+	const usage = async (user: User, stored?: StoredResume | null) => ({
+		...usageFor(user, stored === undefined ? await repo.getResume(user.id) : stored),
+		ai: await ai.allowance(user),
 	});
 	const account = (user: User) => ({ githubUrl: user.githubUrl, linkedinUrl: user.linkedinUrl });
 
 	/** The resume in the body (a draft) or else the saved one. */
-	function resumeFor(user: User, bodyResume: unknown): Resume {
+	async function resumeFor(user: User, bodyResume: unknown): Promise<Resume> {
 		if (bodyResume !== undefined && bodyResume !== null) return normaliseResume(bodyResume);
-		const stored = repo.getResume(user.id);
+		const stored = await repo.getResume(user.id);
 		if (!stored) throw new HttpError(404, "NO_RESUME", "Create or upload a resume first.");
 		return stored.resume;
 	}
@@ -114,40 +114,40 @@ export function createApp(deps: AppDeps) {
 	// ------------------------------------------------------------------ auth
 	app.post("/api/auth/register", authLimiter, async (req, res) => {
 		const { token, user } = await auth.register(req.body);
-		res.status(201).json({ token, user, usage: usage(user) });
+		res.status(201).json({ token, user, usage: await usage(user) });
 	});
 
 	app.post("/api/auth/login", authLimiter, async (req, res) => {
 		const { token, user } = await auth.login(req.body);
-		res.json({ token, user, usage: usage(user) });
+		res.json({ token, user, usage: await usage(user) });
 	});
 
-	app.get("/api/auth/me", requireAuth, (_req, res) => {
+	app.get("/api/auth/me", requireAuth, async (_req, res) => {
 		const user = currentUser(res);
-		res.json({ user, usage: usage(user) });
+		res.json({ user, usage: await usage(user) });
 	});
 
 	// ---------------------------------------------------------------- resume
-	app.get("/api/resume", requireAuth, (_req, res) => {
+	app.get("/api/resume", requireAuth, async (_req, res) => {
 		const user = currentUser(res);
-		const stored = repo.getResume(user.id);
+		const stored = await repo.getResume(user.id);
 		res.json({
 			resume: stored?.resume ?? null,
 			updatedAt: stored?.updatedAt ?? null,
-			usage: usage(user, stored),
+			usage: await usage(user, stored),
 		});
 	});
 
-	app.put("/api/resume", requireAuth, (req, res) => {
+	app.put("/api/resume", requireAuth, async (req, res) => {
 		const user = currentUser(res);
 		const { resume } = resumeBody.parse(req.body);
-		const result = repo.saveResume(user, normaliseResume(resume));
+		const result = await repo.saveResume(user, normaliseResume(resume));
 		res.json({
 			resume: result.stored.resume,
 			updatedAt: result.stored.updatedAt,
 			created: result.created,
 			unchanged: result.unchanged,
-			usage: usage(user, result.stored),
+			usage: await usage(user, result.stored),
 		});
 	});
 
@@ -164,7 +164,7 @@ export function createApp(deps: AppDeps) {
 		try {
 			parsed = await parseResumeText(text, session.llm);
 		} finally {
-			aiAllowance = session.finish(parsed?.parser === "ai");
+			aiAllowance = await session.finish(parsed?.parser === "ai");
 		}
 		const modelCalls = session.pending();
 		if (modelCalls.length) return void res.json({ modelCalls });
@@ -194,7 +194,7 @@ export function createApp(deps: AppDeps) {
 	}, async (req, res) => {
 		const user = currentUser(res);
 		const body = analyzeBody.parse(req.body);
-		const resume = resumeFor(user, body.resume);
+		const resume = await resumeFor(user, body.resume);
 		const options = { jobDescription: body.jobDescription, account: account(user) };
 		// Quick (rules-only) reviews never touch the model or the allowance.
 		if (body.quick) return void res.json(await reviewResume(resume, { ...options, quick: true }));
@@ -205,7 +205,7 @@ export function createApp(deps: AppDeps) {
 		try {
 			result = await reviewResume(resume, { ...options, llm: session.llm });
 		} finally {
-			aiAllowance = session.finish(Boolean(result?.ai.used));
+			aiAllowance = await session.finish(Boolean(result?.ai.used));
 		}
 		const modelCalls = session.pending();
 		if (modelCalls.length) return void res.json({ modelCalls });
@@ -227,29 +227,29 @@ export function createApp(deps: AppDeps) {
 	app.post("/api/jobs/recommendations", requireAuth, aiLimiter, async (req, res) => {
 		const user = currentUser(res);
 		const body = jobsBody.parse(req.body);
-		const resume = resumeFor(user, body.resume);
+		const resume = await resumeFor(user, body.resume);
 		if (!resume.employmentInfo.length && !resume.skills.length && !resume.projects.length) {
 			throw new HttpError(422, "RESUME_TOO_EMPTY", "Add your experience, projects or skills first so jobs can be matched.");
 		}
 		// Any AI profile of this exact resume is reused, whichever model wrote it: no AI use is spent.
 		const cacheKey = `profile:${hashResume(resume)}`;
-		let profile = repo.getCachedProfile<CareerProfile>(user.id, cacheKey);
+		let profile = await repo.getCachedProfile<CareerProfile>(user.id, cacheKey);
 		let aiInfo: AiMeta = { used: false };
-		let aiAllowance = ai.allowance(user);
+		let aiAllowance = await ai.allowance(user);
 		if (!profile) {
 			const session = await ai.open(req, user);
 			let built: Awaited<ReturnType<typeof careerProfileWithStatus>> | undefined;
 			try {
 				built = await careerProfileWithStatus(resume, session.llm);
 			} finally {
-				aiAllowance = session.finish(built?.profile.source === "ai");
+				aiAllowance = await session.finish(built?.profile.source === "ai");
 			}
 			const modelCalls = session.pending();
 			if (modelCalls.length) return void res.json({ modelCalls });
 			profile = built.profile;
 			aiInfo = aiMeta(session, profile.source === "ai", built.error);
 			// Only cache AI profiles; a rules profile should upgrade once AI is available.
-			if (profile.source === "ai") repo.cacheProfile(user.id, cacheKey, profile);
+			if (profile.source === "ai") await repo.cacheProfile(user.id, cacheKey, profile);
 		}
 		const result = await recommendJobs(resume, {
 			profile,

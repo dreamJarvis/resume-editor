@@ -136,7 +136,7 @@ src/                 React app (CRA, Redux, MUI, Tailwind)
   pages/             Dashboard (Upload or Build), ATS review, Jobs, AI settings, Login, Register
   components/editor/ The side-panel resume editor, one file per section
   components/upload/ The CV upload card
-server/              API (Express, SQLite, TypeScript)
+server/              API (Express, SQLite or Turso via libSQL, TypeScript)
   src/ats/           Scoring, rule suggestions, patches, AI review
   src/resume/        Resume schema, CV parsing (PDF/DOCX/TXT)
   src/jobs/          Career profile, job sources, links, match probability
@@ -148,15 +148,17 @@ server/              API (Express, SQLite, TypeScript)
 ## Tests
 
 ```bash
-cd server && npm test                 # 101 tests: scoring, parsing (incl. publications), LLM client, matching, API, saving, AI allowance, own keys, local-model relay, job sources
+cd server && npm test                 # 106 tests: scoring, parsing (incl. publications), LLM client, matching, API, saving, the database, AI allowance, own keys, local-model relay, job sources
 npm test -- --watchAll=false          # web app: sign-in, registration, building and uploading in the side panel, preview and PDF, skill groups, publications, applying fixes, unlimited saves, the AI allowance, own-key and local-model setup, the local-model relay, a server with no AI model, job links
 ```
 
 ## Deploying
 
-GitHub Pages (`npm run deploy`) hosts only the web app. The API needs a Node host with a persistent disk for the SQLite file.
+GitHub Pages (`npm run deploy`) hosts only the web app. The API runs on a Node host. Its data lives in a SQLite file (`DATABASE_PATH`), which needs a persistent disk, or in a [Turso](https://turso.tech) database (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`), which suits hosts whose files don't last.
 
-**API on Render.** [render.yaml](render.yaml) is a Render Blueprint for the server: Node 22, a 1 GB disk at `/var/data` for the database, a generated `JWT_SECRET`, `CORS_ORIGIN` set to GitHub Pages, and `TRUST_PROXY=1` so rate limits see each visitor's address behind Render's load balancer. In the Render dashboard choose **New → Blueprint**, pick this repository and branch, and fill in `JSEARCH_API_KEY` if you have one. A disk needs a paid instance; on a free instance every restart would wipe the accounts and saved resumes. The Blueprint sets `LLM_PROVIDER=none`, because a CPU instance is too slow for a local model. Visitors can still use their own key or a model on their computer, or you can set a hosted model (see [Turning on the AI review](#turning-on-the-ai-review)).
+**Database on Turso.** Create a free Turso account and a database, preferably in a region near the API. Copy its URL (`libsql://…`) and create a token for it, from the Turso dashboard or with `turso db show <name> --url` and `turso db tokens create <name>`. The server creates its tables on first start.
+
+**API on Render's free plan.** [render.yaml](render.yaml) is a Render Blueprint for the server: the free instance, Node 22, a generated `JWT_SECRET`, `CORS_ORIGIN` set to GitHub Pages, and `TRUST_PROXY=1` so rate limits see each visitor's address behind Render's load balancer. In the Render dashboard choose **New → Blueprint**, pick this repository and branch, and fill in `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and, if you have one, `JSEARCH_API_KEY`. A free instance sleeps after 15 idle minutes, so the first visit after that waits about a minute. Its files are wiped on every restart, which is why the data is in Turso. The Blueprint sets `LLM_PROVIDER=none`, because a small CPU instance is too slow for a local model. Visitors can still use their own key or a model on their computer, or you can set a hosted model (see [Turning on the AI review](#turning-on-the-ai-review)).
 
 **Web app on GitHub Pages.** Build it with the API's address and publish:
 
@@ -166,6 +168,6 @@ REACT_APP_API_URL=https://<your-service>.onrender.com npm run deploy
 
 The build copies `index.html` to `404.html`, so opening or refreshing a link such as `/resume-editor/jobs` loads the app instead of GitHub's 404 page.
 
-**Elsewhere:** set `NODE_ENV=production`, `JWT_SECRET` (required in production), `DATABASE_PATH` on a persistent disk, `CORS_ORIGIN` to the web app's origin, and `TRUST_PROXY` to the number of proxies in front of the server (unset when there is none).
+**Elsewhere:** set `NODE_ENV=production`, `JWT_SECRET` (required in production), `DATABASE_PATH` on a persistent disk or the two Turso settings, `CORS_ORIGIN` to the web app's origin, and `TRUST_PROXY` to the number of proxies in front of the server (unset when there is none).
 
 Paid plans are modelled (`users.plan` is `free` or `pro`, and `pro` has no daily AI limit), but there is no payment flow yet.

@@ -55,7 +55,7 @@ export const loginSchema = z.object({
 export interface AuthService {
 	register(input: unknown): Promise<{ token: string; user: User }>;
 	login(input: unknown): Promise<{ token: string; user: User }>;
-	requireAuth(req: Request, res: Response, next: NextFunction): void;
+	requireAuth(req: Request, res: Response, next: NextFunction): Promise<void>;
 }
 
 /** The authenticated user, set by requireAuth. */
@@ -76,7 +76,7 @@ export function createAuthService(repo: Repository, jwtSecret: string, bcryptRou
 		async register(input) {
 			const data = registerSchema.parse(input);
 			const passwordHash = await bcrypt.hash(data.password, bcryptRounds);
-			const user = repo.createUser({
+			const user = await repo.createUser({
 				email: data.email,
 				passwordHash,
 				firstName: data.firstName,
@@ -89,24 +89,29 @@ export function createAuthService(repo: Repository, jwtSecret: string, bcryptRou
 
 		async login(input) {
 			const { email, password } = loginSchema.parse(input);
-			const found = repo.findCredentials(email);
+			const found = await repo.findCredentials(email);
 			const ok = await bcrypt.compare(password, found?.passwordHash ?? dummyHash);
 			if (!found || !ok) throw new HttpError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.");
 			return { token: issue(found.user), user: found.user };
 		},
 
-		requireAuth(req, res, next) {
+		async requireAuth(req, res, next) {
 			const header = req.get("authorization") ?? "";
 			const token = header.startsWith("Bearer ") ? header.slice(7) : "";
 			if (!token) return next(new HttpError(401, "UNAUTHENTICATED", "Please log in."));
+			let payload: jwt.JwtPayload;
 			try {
-				const payload = jwt.verify(token, jwtSecret, { algorithms: ["HS256"] }) as jwt.JwtPayload;
-				const user = repo.findUserById(Number(payload.sub));
+				payload = jwt.verify(token, jwtSecret, { algorithms: ["HS256"] }) as jwt.JwtPayload;
+			} catch {
+				return next(new HttpError(401, "SESSION_EXPIRED", "Your session has expired. Please log in again."));
+			}
+			try {
+				const user = await repo.findUserById(Number(payload.sub));
 				if (!user) return next(new HttpError(401, "UNAUTHENTICATED", "Your account no longer exists."));
 				res.locals.user = user;
 				next();
-			} catch {
-				next(new HttpError(401, "SESSION_EXPIRED", "Your session has expired. Please log in again."));
+			} catch (err) {
+				next(err);
 			}
 		},
 	};
