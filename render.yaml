@@ -7,17 +7,14 @@ services:
     runtime: node
     rootDir: server
     region: singapore
-    # No plan is given, so Render uses its default for a new web service: the
-    # smallest paid instance. A free instance can't have a disk, and without one
-    # the SQLite database (accounts and saved resumes) is wiped on every restart.
+    # Free instances sleep after 15 idle minutes (the next visit waits about a
+    # minute) and their files are wiped on every restart, so the data lives in a
+    # free Turso database instead (TURSO_DATABASE_URL and TURSO_AUTH_TOKEN below).
+    plan: free
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /api/health
     autoDeployTrigger: commit
-    disk:
-      name: data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: "22"
@@ -25,8 +22,12 @@ services:
         value: production
       - key: JWT_SECRET
         generateValue: true
-      - key: DATABASE_PATH
-        value: /var/data/app.db
+      # Accounts and saved resumes. From the Turso dashboard, or with the Turso CLI:
+      #   turso db show <name> --url     and     turso db tokens create <name>
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
       - key: CORS_ORIGIN
         value: https://dreamjarvis.github.io
       # Render's load balancer sits in front of the server. Rate limits need each

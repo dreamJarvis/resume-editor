@@ -52,7 +52,7 @@ export interface AiSession {
 	/** Model calls the user's browser still has to run (local model only); reply with these instead of a result. */
 	pending(): ModelCall[];
 	/** Call once, when the work is done. Returns the allowance after this request. */
-	finish(aiUsed: boolean): AiAllowance;
+	finish(aiUsed: boolean): Promise<AiAllowance>;
 }
 
 const none = (): ModelCall[] => [];
@@ -81,10 +81,10 @@ export function createAiGate(deps: {
 	const now = deps.now ?? (() => new Date());
 	const dailyLimit = (user: User) => (user.plan === "free" && config.llm.metered ? config.freeDailyAiLimit : null);
 
-	function allowance(user: User): AiAllowance {
+	async function allowance(user: User): Promise<AiAllowance> {
 		const at = now();
 		const limit = dailyLimit(user);
-		const used = repo.aiUsesOn(user.id, utcDay(at));
+		const used = await repo.aiUsesOn(user.id, utcDay(at));
 		return {
 			limit,
 			used,
@@ -134,7 +134,7 @@ export function createAiGate(deps: {
 			return { llm, via: "server", limited: false, pending: none, finish: () => allowance(user) };
 		}
 		const day = utcDay(now());
-		if (!repo.reserveAiUse(user.id, day, dailyLimit(user))) {
+		if (!(await repo.reserveAiUse(user.id, day, dailyLimit(user)))) {
 			return { llm: undefined, limited: true, pending: none, finish: () => allowance(user) };
 		}
 		let finished = false;
@@ -143,9 +143,10 @@ export function createAiGate(deps: {
 			via: "server",
 			limited: false,
 			pending: none,
-			finish(aiUsed) {
-				if (!finished && !aiUsed) repo.refundAiUse(user.id, day);
+			async finish(aiUsed) {
+				const refund = !finished && !aiUsed;
 				finished = true;
+				if (refund) await repo.refundAiUse(user.id, day);
 				return allowance(user);
 			},
 		};

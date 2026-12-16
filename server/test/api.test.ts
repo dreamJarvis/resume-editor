@@ -9,7 +9,7 @@ import { createLlmClient } from "../src/llm/client.ts";
 import { makePdf, sampleResume, SAMPLE_CV_TEXT, testConfig } from "./fixtures.ts";
 
 const config = testConfig();
-const db = openDatabase(":memory:");
+const db = await openDatabase(":memory:");
 const repo = createRepository(db);
 const fakeJobs: JobSource = {
 	name: "FakeBoard",
@@ -162,7 +162,8 @@ describe("saving the resume", () => {
 		const stored = await call("GET", "/api/resume", undefined, token);
 		assert.equal(stored.body.resume.personalDetails.about, "Version 12");
 		// One row per user: older versions are not kept.
-		assert.equal((db.prepare("SELECT COUNT(*) AS n FROM resumes WHERE user_id = ?").get(user.id) as { n: number }).n, 1);
+		const rows = await db.execute({ sql: "SELECT COUNT(*) AS n FROM resumes WHERE user_id = ?", args: [user.id] });
+		assert.equal(rows.rows[0].n, 1);
 	});
 
 	it("keeps the last of several parallel saves whole", async () => {
@@ -271,7 +272,7 @@ describe("behind a proxy (TRUST_PROXY)", () => {
 	it("limits sign-in attempts per visitor, not per proxy", async () => {
 		const proxied = createApp({
 			config: testConfig({ trustProxy: 1 }),
-			db: openDatabase(":memory:"),
+			db: await openDatabase(":memory:"),
 			llm: createLlmClient(config.llm),
 			jobSources: [],
 			bcryptRounds: 4,
