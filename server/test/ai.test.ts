@@ -61,7 +61,7 @@ function fakeProvider() {
 
 async function startApp(overrides: Partial<AppConfig>, llm = fakeLlm(() => MODEL_ANSWER), limits = { auth: 1000, ai: 1000 }) {
 	const config = testConfig(overrides);
-	const db = openDatabase(":memory:");
+	const db = await openDatabase(":memory:");
 	const app = createApp({ config, db, llm, jobSources: [], bcryptRounds: 4, limits });
 	const server = app.listen(0);
 	await new Promise((resolve) => server.once("listening", resolve));
@@ -226,7 +226,7 @@ describe("daily AI allowance (free plan)", () => {
 
 	it("does not limit paid plans", async () => {
 		const { token, user } = await t.newUser();
-		t.repo.setPlan(user.id, "pro");
+		await t.repo.setPlan(user.id, "pro");
 		for (let i = 0; i < 3; i++) {
 			const res = await t.call("POST", "/api/ats/analyze", { resume: sampleResume() }, token);
 			assert.equal(res.body.ai.used, true);

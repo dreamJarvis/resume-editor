@@ -42,7 +42,12 @@ export interface AppConfig {
 	port: number;
 	corsOrigins: string[];
 	jwtSecret: string;
-	databasePath: string;
+	/**
+	 * The database: a SQLite file on this machine (DATABASE_PATH), or a Turso database
+	 * (TURSO_DATABASE_URL and TURSO_AUTH_TOKEN) for hosts whose files don't last, such as
+	 * Render's free plan.
+	 */
+	database: { location: string; authToken: string };
 	/** Proxies in front of the server (see TRUST_PROXY), so rate limits see each visitor's address. */
 	trustProxy: boolean | number | string;
 	/** AI uses a free account gets per day (UTC) on the server's model. */
@@ -95,7 +100,10 @@ export function loadConfig(): AppConfig {
 			.map((origin) => origin.trim())
 			.filter(Boolean),
 		jwtSecret: jwtSecret(),
-		databasePath: env.DATABASE_PATH ?? "./data/app.db",
+		database: {
+			location: env.TURSO_DATABASE_URL || env.DATABASE_PATH || "./data/app.db",
+			authToken: env.TURSO_AUTH_TOKEN ?? "",
+		},
 		trustProxy: trustProxy(env.TRUST_PROXY),
 		freeDailyAiLimit: Math.max(0, int(env.FREE_DAILY_AI_LIMIT, 10)),
 		ownLlm: {
