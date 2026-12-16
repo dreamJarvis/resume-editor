@@ -1,13 +1,13 @@
 {
   "files": {
     "main.css": "/resume-editor/static/css/main.61dfa0cc.css",
-    "main.js": "/resume-editor/static/js/main.4b2f7808.js",
+    "main.js": "/resume-editor/static/js/main.cd37cecd.js",
     "index.html": "/resume-editor/index.html",
     "main.61dfa0cc.css.map": "/resume-editor/static/css/main.61dfa0cc.css.map",
-    "main.4b2f7808.js.map": "/resume-editor/static/js/main.4b2f7808.js.map"
+    "main.cd37cecd.js.map": "/resume-editor/static/js/main.cd37cecd.js.map"
   },
   "entrypoints": [
     "static/css/main.61dfa0cc.css",
-    "static/js/main.4b2f7808.js"
+    "static/js/main.cd37cecd.js"
   ]
 }
