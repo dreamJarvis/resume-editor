@@ -189,9 +189,11 @@ export const Dashboard = () => {
 										: own.model
 									: health?.llm.available
 									? `${health.llm.provider} · ${health.llm.model}`
+									: health?.llm.provider === "none"
+									? "This server has no AI model. Add your own to use AI."
 									: health?.llm.reason ?? "Checking the model…"}
 							</Typography>
-							{usage?.ai && !own && (
+							{usage?.ai && !own && health?.llm.provider !== "none" && (
 								<Typography variant='body2' sx={{ mt: 1 }}>
 									{aiUsesLabel(usage.ai, own)}
 									{usage.ai.limit !== null && ` · resets ${resetTime(usage.ai)}`}

@@ -22,6 +22,20 @@ function jwtSecret(): string {
 	return "dev-only-insecure-secret-change-me";
 }
 
+/**
+ * Express's "trust proxy" setting, from TRUST_PROXY: the number of proxies in front
+ * of the server (1 for one load balancer), "true", or a list of trusted addresses
+ * ("loopback, 10.0.0.0/8"). Unset means no proxy, so rate limits key on the
+ * connecting address.
+ */
+function trustProxy(value: string | undefined): boolean | number | string {
+	const text = value?.trim() ?? "";
+	if (text === "" || text.toLowerCase() === "false") return false;
+	if (text.toLowerCase() === "true") return true;
+	if (/^\d+$/.test(text)) return Number.parseInt(text, 10);
+	return text;
+}
+
 export type LlmProvider = "ollama" | "openai-compatible" | "none";
 
 export interface AppConfig {
@@ -29,6 +43,8 @@ export interface AppConfig {
 	corsOrigins: string[];
 	jwtSecret: string;
 	databasePath: string;
+	/** Proxies in front of the server (see TRUST_PROXY), so rate limits see each visitor's address. */
+	trustProxy: boolean | number | string;
 	/** AI uses a free account gets per day (UTC) on the server's model. */
 	freeDailyAiLimit: number;
 	/** Users' own OpenAI-compatible API keys, sent with each AI request and never stored. */
@@ -80,6 +96,7 @@ export function loadConfig(): AppConfig {
 			.filter(Boolean),
 		jwtSecret: jwtSecret(),
 		databasePath: env.DATABASE_PATH ?? "./data/app.db",
+		trustProxy: trustProxy(env.TRUST_PROXY),
 		freeDailyAiLimit: Math.max(0, int(env.FREE_DAILY_AI_LIMIT, 10)),
 		ownLlm: {
 			enabled: bool(env.OWN_LLM_ENABLED, true),

@@ -28,6 +28,8 @@ export interface AiAllowance {
 	remaining: number | null;
 	/** When the count starts again (midnight UTC). */
 	resetsAt: string;
+	/** Whether the server has an AI model of its own; without one, AI needs the user's own model. */
+	serverModel: boolean;
 }
 
 export type AiVia = "server" | "own-key" | "local";
@@ -83,7 +85,13 @@ export function createAiGate(deps: {
 		const at = now();
 		const limit = dailyLimit(user);
 		const used = repo.aiUsesOn(user.id, utcDay(at));
-		return { limit, used, remaining: limit === null ? null : Math.max(0, limit - used), resetsAt: nextUtcMidnight(at) };
+		return {
+			limit,
+			used,
+			remaining: limit === null ? null : Math.max(0, limit - used),
+			resetsAt: nextUtcMidnight(at),
+			serverModel: llm.provider !== "none",
+		};
 	}
 
 	/** The user's own model settings from the request headers, or null. */

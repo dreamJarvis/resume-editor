@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import { createApp } from "../src/app.ts";
+import { loadConfig } from "../src/config.ts";
 import { createRepository, openDatabase } from "../src/db.ts";
 import type { JobSource } from "../src/jobs/sources.ts";
 import { createLlmClient } from "../src/llm/client.ts";
@@ -126,6 +127,8 @@ describe("auth", () => {
 		const me = await call("GET", "/api/auth/me", undefined, ok.body.token);
 		assert.equal(me.status, 200);
 		assert.deepEqual(Object.keys(me.body.usage).sort(), ["ai", "hasResume", "plan"]);
+		// This server has no AI model (LLM_PROVIDER=none), so AI needs the user's own model.
+		assert.equal(me.body.usage.ai.serverModel, false);
 	});
 
 	it("protects endpoints", async () => {
@@ -261,5 +264,60 @@ describe("job recommendations", () => {
 		const { token } = await newUser();
 		const res = await call("POST", "/api/jobs/recommendations", { resume: {} }, token);
 		assert.equal(res.status, 422);
+	});
+});
+
+describe("behind a proxy (TRUST_PROXY)", () => {
+	it("limits sign-in attempts per visitor, not per proxy", async () => {
+		const proxied = createApp({
+			config: testConfig({ trustProxy: 1 }),
+			db: openDatabase(":memory:"),
+			llm: createLlmClient(config.llm),
+			jobSources: [],
+			bcryptRounds: 4,
+			limits: { auth: 1, ai: 1000 },
+		});
+		const proxiedServer = proxied.listen(0);
+		await new Promise((resolve) => proxiedServer.once("listening", resolve));
+		const url = `http://127.0.0.1:${(proxiedServer.address() as AddressInfo).port}/api/auth/login`;
+		const login = async (visitor: string) => {
+			const res = await fetch(url, {
+				method: "POST",
+				headers: { "Content-Type": "application/json", "X-Forwarded-For": visitor },
+				body: JSON.stringify({ email: "nobody@example.com", password: "wrong-password" }),
+			});
+			await res.body?.cancel();
+			return res.status;
+		};
+		try {
+			assert.notEqual(await login("203.0.113.1"), 429);
+			assert.equal(await login("203.0.113.1"), 429);
+			assert.notEqual(await login("203.0.113.2"), 429, "another visitor behind the same proxy has their own limit");
+		} finally {
+			proxiedServer.close();
+		}
+	});
+
+	it("reads TRUST_PROXY as a number of proxies, true, or a list of addresses", () => {
+		const keys = ["TRUST_PROXY", "JWT_SECRET"] as const;
+		const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+		const trustFor = (value?: string) => {
+			process.env.JWT_SECRET = "test-secret";
+			if (value === undefined) delete process.env.TRUST_PROXY;
+			else process.env.TRUST_PROXY = value;
+			return loadConfig().trustProxy;
+		};
+		try {
+			assert.equal(trustFor(), false);
+			assert.equal(trustFor("false"), false);
+			assert.equal(trustFor(" 1 "), 1);
+			assert.equal(trustFor("TRUE"), true);
+			assert.equal(trustFor("loopback, 10.0.0.0/8"), "loopback, 10.0.0.0/8");
+		} finally {
+			for (const k of keys) {
+				if (saved[k] === undefined) delete process.env[k];
+				else process.env[k] = saved[k];
+			}
+		}
 	});
 });

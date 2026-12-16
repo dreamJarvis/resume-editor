@@ -148,16 +148,24 @@ server/              API (Express, SQLite, TypeScript)
 ## Tests
 
 ```bash
-cd server && npm test                 # 99 tests: scoring, parsing (incl. publications), LLM client, matching, API, saving, AI allowance, own keys, local-model relay, job sources
-npm test -- --watchAll=false          # web app: sign-in, registration, building and uploading in the side panel, preview and PDF, skill groups, publications, applying fixes, unlimited saves, the AI allowance, own-key and local-model setup, the local-model relay, job links
+cd server && npm test                 # 101 tests: scoring, parsing (incl. publications), LLM client, matching, API, saving, AI allowance, own keys, local-model relay, job sources
+npm test -- --watchAll=false          # web app: sign-in, registration, building and uploading in the side panel, preview and PDF, skill groups, publications, applying fixes, unlimited saves, the AI allowance, own-key and local-model setup, the local-model relay, a server with no AI model, job links
 ```
 
 ## Deploying
 
-GitHub Pages (`npm run deploy`) hosts only the web app. Run the API on a Node host with a persistent disk for the SQLite file. Then:
+GitHub Pages (`npm run deploy`) hosts only the web app. The API needs a Node host with a persistent disk for the SQLite file.
 
-- build the web app with `REACT_APP_API_URL=https://your-api.example.com`
-- set `CORS_ORIGIN` on the API to the web app's origin
-- set `JWT_SECRET` (required when `NODE_ENV=production`)
+**API on Render.** [render.yaml](render.yaml) is a Render Blueprint for the server: Node 22, a 1 GB disk at `/var/data` for the database, a generated `JWT_SECRET`, `CORS_ORIGIN` set to GitHub Pages, and `TRUST_PROXY=1` so rate limits see each visitor's address behind Render's load balancer. In the Render dashboard choose **New → Blueprint**, pick this repository and branch, and fill in `JSEARCH_API_KEY` if you have one. A disk needs a paid instance; on a free instance every restart would wipe the accounts and saved resumes. The Blueprint sets `LLM_PROVIDER=none`, because a CPU instance is too slow for a local model. Visitors can still use their own key or a model on their computer, or you can set a hosted model (see [Turning on the AI review](#turning-on-the-ai-review)).
+
+**Web app on GitHub Pages.** Build it with the API's address and publish:
+
+```bash
+REACT_APP_API_URL=https://<your-service>.onrender.com npm run deploy
+```
+
+The build copies `index.html` to `404.html`, so opening or refreshing a link such as `/resume-editor/jobs` loads the app instead of GitHub's 404 page.
+
+**Elsewhere:** set `NODE_ENV=production`, `JWT_SECRET` (required in production), `DATABASE_PATH` on a persistent disk, `CORS_ORIGIN` to the web app's origin, and `TRUST_PROXY` to the number of proxies in front of the server (unset when there is none).
 
 Paid plans are modelled (`users.plan` is `free` or `pro`, and `pro` has no daily AI limit), but there is no payment flow yet.

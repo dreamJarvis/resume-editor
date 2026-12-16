@@ -452,6 +452,15 @@ test("when the server runs its own model, AI is unlimited and the page says why"
 	expect(screen.getByRole("link", { name: "Unlimited AI" })).toBeInTheDocument();
 });
 
+test("when the server has no AI model, the pages point to adding your own", async () => {
+	mocked.health.mockResolvedValue({ ok: true, llm: { provider: "none", model: "llama3.1:8b", available: false, reason: "no AI model is set up on this server" }, ownKey: { enabled: true }, freeDailyAiLimit: null });
+	renderSignedIn("/resume-editor/ai", <AiSettings />, { limit: null, used: 0, remaining: null, resetsAt: "2026-12-17T00:00:00.000Z", serverModel: false });
+	expect(await screen.findByText(/This server has no AI model, so AI runs only on a model you add below/)).toBeInTheDocument();
+	expect(screen.queryByText(/This server runs its own open-source model/)).not.toBeInTheDocument();
+	expect(screen.queryByText(/The server's AI model is not available/)).not.toBeInTheDocument();
+	expect(screen.getByRole("link", { name: "Add your AI model" })).toBeInTheDocument();
+});
+
 test("with a model on this computer, AI review stays available after the free uses run out", async () => {
 	ownLlmStore.set({ providerId: "ollama-local", baseUrl: "http://localhost:11434", apiKey: "", model: "llama3.1:8b", local: "ollama" });
 	mocked.analyze.mockImplementation(async (input) =>

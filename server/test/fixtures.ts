@@ -96,6 +96,7 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
 		corsOrigins: ["http://localhost:3000"],
 		jwtSecret: "test-secret",
 		databasePath: ":memory:",
+		trustProxy: false,
 		freeDailyAiLimit: 10,
 		ownLlm: { enabled: true, allowPrivateHosts: false },
 		llm: {

@@ -22,6 +22,8 @@ export interface AiAllowance {
 	remaining: number | null;
 	/** When the count starts again (midnight UTC), ISO time */
 	resetsAt: string;
+	/** false when the server has no AI model of its own, so AI needs the user's own model */
+	serverModel?: boolean;
 }
 
 /** What happened with AI on one request. */
