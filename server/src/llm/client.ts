@@ -221,12 +221,12 @@ export function createLlmClient(config: Omit<AppConfig["llm"], "metered">, fetch
 			const body = await readJson<{ choices?: Array<{ message?: { content?: string } }> }>(res, config.timeoutMs);
 			return body.choices?.[0]?.message?.content ?? "";
 		}
-		throw new LlmError("No LLM is configured (LLM_PROVIDER=none)");
+		throw new LlmError("No AI model is set up on this server");
 	}
 
 	async function checkStatus(): Promise<LlmStatus> {
 		const base = { provider, model };
-		if (provider === "none") return { ...base, available: false, reason: "LLM_PROVIDER is set to none" };
+		if (provider === "none") return { ...base, available: false, reason: "no AI model is set up on this server" };
 		try {
 			if (provider === "ollama") {
 				const res = await request(`${config.ollamaBaseUrl}/api/tags`, {}, 3000);

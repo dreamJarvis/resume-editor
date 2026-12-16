@@ -242,6 +242,7 @@ describe("the server's own model (Ollama)", () => {
 		try {
 			const { token, usage } = await t.newUser();
 			assert.equal(usage.ai.limit, null);
+			assert.equal(usage.ai.serverModel, true);
 			for (let i = 0; i < 3; i++) {
 				const res = await t.call("POST", "/api/ats/analyze", { resume: sampleResume() }, token);
 				assert.equal(res.body.ai.used, true);

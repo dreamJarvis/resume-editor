@@ -63,6 +63,7 @@ export function aiUsesLabel(allowance: AiAllowance | undefined, own: OwnLlmSetti
 	if (own?.local) return "AI: on this computer";
 	if (own) return "AI: your own key";
 	if (!allowance) return "";
+	if (allowance.serverModel === false) return "Add your AI model";
 	if (allowance.limit === null) return "Unlimited AI";
 	return `${allowance.remaining} of ${allowance.limit} AI uses left today`;
 }
@@ -125,7 +126,7 @@ export const AiNotice = ({
 	if (ai.error) {
 		return (
 			<Alert severity='info' sx={{ mb: 2 }}>
-				The AI model isn't available ({ai.error}), so {fallback}.
+				The AI model isn't available ({ai.error}), so {fallback}. {settingsLink("Use your own model")} to get AI anyway.
 			</Alert>
 		);
 	}

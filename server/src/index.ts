@@ -21,7 +21,11 @@ app.listen(config.port, async () => {
 	);
 	console.log(
 		`Free plan: unlimited saves, ${
-			config.llm.metered ? `${config.freeDailyAiLimit} AI uses a day (LLM_METERED=true)` : "unlimited AI (the server runs its own model)"
+			config.llm.provider === "none"
+				? "AI only with users' own keys or models (LLM_PROVIDER=none)"
+				: config.llm.metered
+				? `${config.freeDailyAiLimit} AI uses a day (LLM_METERED=true)`
+				: "unlimited AI (the server runs its own model)"
 		} · own API keys ${
 			config.ownLlm.enabled ? (config.ownLlm.allowPrivateHosts ? "on (private hosts allowed: local testing only)" : "on") : "off"
 		}`,

@@ -205,7 +205,9 @@ export const AiSettings = () => {
 					<LinearProgress sx={{ mt: 2 }} />
 				) : allowance.limit === null ? (
 					<Typography sx={{ mt: 1 }}>
-						{health?.freeDailyAiLimit === null
+						{health?.llm.provider === "none"
+							? "This server has no AI model, so AI runs only on a model you add below, with no limit. Without one, reviews and CV reading use rules."
+							: health?.freeDailyAiLimit === null
 							? "Unlimited. This server runs its own open-source model, so AI uses are not counted."
 							: "Your plan has unlimited AI uses."}
 					</Typography>
@@ -232,7 +234,7 @@ export const AiSettings = () => {
 						{own ? " They are not used while your own model is on." : ""}
 					</Typography>
 				)}
-				{health && !health.llm.available && !own && (
+				{health && !health.llm.available && health.llm.provider !== "none" && !own && (
 					<Alert severity='info' sx={{ mt: 2 }}>
 						The server's AI model is not available right now ({health.llm.reason}). Use your own model to use AI anyway.
 					</Alert>
