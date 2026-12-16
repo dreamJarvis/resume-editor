@@ -4,7 +4,7 @@ import { detectSkills } from "../src/ats/keywords.ts";
 import { applyPatches, type Patch } from "../src/ats/patches.ts";
 import { reviewResume, vetAiSuggestion } from "../src/ats/review.ts";
 import { scoreResume } from "../src/ats/score.ts";
-import { bulletise, draftSummary, rewriteBullet, ruleSuggestions } from "../src/ats/suggestions.ts";
+import { bulletise, draftSummary, mergeSuggestions, rewriteBullet, ruleSuggestions, type Suggestion } from "../src/ats/suggestions.ts";
 import { HttpError } from "../src/http.ts";
 import { emptyResume } from "../src/resume/schema.ts";
 import { splitBullets, totalExperienceMonths } from "../src/resume/text.ts";
@@ -220,5 +220,41 @@ describe("AI review", () => {
 		const result = await reviewResume(sampleResume(), { llm, now: NOW });
 		assert.equal(llm.calls.length, 0);
 		assert.equal(result.ai.error, "Model llama3.1:8b is not pulled");
+	});
+});
+
+describe("merging AI and rule suggestions", () => {
+	const skillsFix = (id: string, source: Suggestion["source"], skills: string[], requiresConfirmation = false): Suggestion => ({
+		id,
+		title: id,
+		category: "skills",
+		severity: "medium",
+		detail: "",
+		source,
+		impact: 2,
+		patch: { type: "addSkills", skills },
+		...(requiresConfirmation ? { requiresConfirmation } : {}),
+	});
+	const ids = (list: Suggestion[]) => list.map((s) => s.id).sort();
+
+	it("drops a skills fix that only repeats skills another one adds", () => {
+		const merged = mergeSuggestions(
+			[skillsFix("ai:work", "ai", ["React", "redux"]), skillsFix("ai:again", "ai", ["Redux", "React"])],
+			[skillsFix("rules:work", "rules", ["react"])],
+		);
+		assert.deepEqual(ids(merged), ["ai:work"]);
+	});
+
+	it("keeps skills fixes that add something new", () => {
+		const merged = mergeSuggestions([skillsFix("ai:keywords", "ai", ["GraphQL"])], [skillsFix("rules:work", "rules", ["React"])]);
+		assert.deepEqual(ids(merged), ["ai:keywords", "rules:work"]);
+	});
+
+	it("never lets a fix that needs confirming hide a safe one", () => {
+		const merged = mergeSuggestions(
+			[skillsFix("ai:keywords", "ai", ["React", "Kubernetes"], true)],
+			[skillsFix("rules:work", "rules", ["React"])],
+		);
+		assert.deepEqual(ids(merged), ["ai:keywords", "rules:work"]);
 	});
 });
