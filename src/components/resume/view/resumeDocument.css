@@ -1,0 +1,200 @@
+/*
+ * The resume as it prints: one column, a centred name, accent-coloured section
+ * headings with a rule under them, dates on the right. Sizes are in points so the
+ * preview and the PDF match.
+ */
+.rd {
+	--rd-accent: #1f4e79;
+	--rd-muted: #4b5563;
+	font-family: Calibri, Carlito, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+	font-size: 10.5pt;
+	line-height: 1.32;
+	color: #1f2328;
+	text-align: left;
+	-webkit-print-color-adjust: exact;
+	print-color-adjust: exact;
+}
+
+.rd h1,
+.rd h2,
+.rd p,
+.rd ul {
+	margin: 0;
+	padding: 0;
+}
+
+.rd a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.rd-header {
+	text-align: center;
+}
+
+.rd-name {
+	font-size: 24pt;
+	font-weight: 700;
+	line-height: 1.1;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--rd-accent);
+}
+
+.rd-contact {
+	margin-top: 6pt;
+	font-size: 9.5pt;
+	color: var(--rd-muted);
+}
+
+/* Each item wraps as a whole, so a long address never breaks in the middle. */
+.rd-contact-item {
+	white-space: nowrap;
+}
+
+.rd-contact .rd-link {
+	color: var(--rd-accent);
+	text-decoration: underline;
+	text-underline-offset: 1.5pt;
+}
+
+.rd-sep {
+	margin: 0 0.15em;
+	color: #9ca3af;
+}
+
+.rd-section {
+	margin-top: 13pt;
+}
+
+.rd-section-title {
+	margin-bottom: 6pt;
+	padding-bottom: 2.5pt;
+	border-bottom: 1px solid var(--rd-accent);
+	font-size: 11.5pt;
+	font-weight: 700;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--rd-accent);
+	break-after: avoid;
+}
+
+.rd-entry + .rd-entry {
+	margin-top: 7pt;
+}
+
+.rd-entry-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12pt;
+	break-after: avoid;
+}
+
+.rd-entry-title {
+	font-size: 11pt;
+}
+
+.rd-entry-title strong {
+	font-weight: 700;
+}
+
+.rd-entry-title em {
+	font-size: 10.5pt;
+	font-style: italic;
+}
+
+.rd-entry-title .rd-plain {
+	font-size: 10.5pt;
+}
+
+.rd-publication {
+	margin-top: 5pt;
+	break-inside: avoid;
+}
+
+.rd-entry + .rd-publication {
+	margin-top: 7pt;
+}
+
+.rd-publication .rd-link {
+	color: var(--rd-accent);
+	text-decoration: underline;
+}
+
+.rd-dates {
+	flex-shrink: 0;
+	font-size: 10pt;
+	font-weight: 700;
+	color: var(--rd-muted);
+	white-space: nowrap;
+}
+
+.rd-note {
+	font-size: 9.5pt;
+	color: var(--rd-muted);
+}
+
+.rd-note .rd-link {
+	color: var(--rd-accent);
+	text-decoration: underline;
+}
+
+.rd-bullets {
+	margin-top: 2pt;
+	padding-left: 15pt !important;
+	list-style: disc;
+}
+
+.rd-bullets li {
+	padding-left: 2pt;
+	break-inside: avoid;
+}
+
+.rd-bullets li + li {
+	margin-top: 1.5pt;
+}
+
+.rd-bullets li::marker {
+	color: var(--rd-accent);
+}
+
+.rd-skills {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	column-gap: 9pt;
+	row-gap: 2.5pt;
+}
+
+.rd-skill-label {
+	font-weight: 700;
+}
+
+/* The sheet of paper in the preview; the PDF uses the print window's own pages. */
+.rd-sheet {
+	position: relative;
+	background: #fff;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 12px 32px rgba(15, 23, 42, 0.1);
+}
+
+.rd-page-break {
+	position: absolute;
+	left: 0;
+	right: 0;
+	border-top: 1px dashed #94a3b8;
+	pointer-events: none;
+}
+
+.rd-page-break span {
+	position: absolute;
+	right: 8px;
+	top: -9px;
+	padding: 0 6px;
+	background: #fff;
+	font: 600 11px/16px system-ui, sans-serif;
+	color: #64748b;
+}
+
+.rd-print-root {
+	display: none;
+}
