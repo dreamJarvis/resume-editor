@@ -1,61 +1,32 @@
 /** @format */
 
-import {
-	IEducationInfo,
-	IEmploymentInfo,
-	IPersonalInfo,
-	IProjectInfo,
-	ISkill,
-} from "../../services/types";
-import { store } from "../../store";
+import { IEducationInfo, IEmploymentInfo, IProjectInfo } from "../../services/types";
 
+/** Whole months between two dates, in either order. */
 export const getTotalExperienceInMonths = (
 	leavingDate: Date,
 	joiningDate: Date
 ) => {
-	if (joiningDate.getFullYear() === leavingDate.getFullYear())
-		return Math.abs(leavingDate.getMonth() - joiningDate.getMonth());
-	return (
-		12 * Math.abs(leavingDate.getFullYear() - joiningDate.getFullYear()) +
-		leavingDate.getMonth()
-	);
+	const months =
+		(leavingDate.getFullYear() - joiningDate.getFullYear()) * 12 +
+		(leavingDate.getMonth() - joiningDate.getMonth());
+	return Number.isFinite(months) ? Math.abs(months) : 0;
 };
 
-export const getInitializedPersonalData = (
-	personalInfo: IPersonalInfo | null
-): IPersonalInfo => {
-	return {
-		about: personalInfo?.about ?? "",
-		firstName: personalInfo?.firstName ?? "",
-		lastName: personalInfo?.lastName ?? "",
-		image: "",
-		dob: personalInfo?.dob ?? getTodaysDateISOFormat(),
-		availableToJoin: personalInfo?.availableToJoin ?? "",
-		address: {
-			street: personalInfo?.address.street ?? "",
-			city: personalInfo?.address.city ?? "",
-			state: personalInfo?.address.state ?? "",
-			pincode: personalInfo?.address.pincode ?? "",
-		},
-		email: personalInfo?.email ?? "",
-		contactNumbers: {
-			contactPhoneNumber: personalInfo?.contactNumbers.contactPhoneNumber ?? "",
-			workPhoneNumber: personalInfo?.contactNumbers.workPhoneNumber ?? "",
-			homeNumber: personalInfo?.contactNumbers.homeNumber ?? "",
-		},
-		additionalInfo: {
-			linkedIn: personalInfo?.additionalInfo.linkedIn ?? "",
-			portfolio: personalInfo?.additionalInfo.portfolio ?? "",
-			github: personalInfo?.additionalInfo.github ?? "",
-		},
-	};
+let idCounter = 0;
+/** Unique within a session; entries are edited and targeted by suggestions by id. */
+export const newNumericId = (): number => {
+	idCounter = (idCounter + 1) % 1000;
+	return Date.now() * 1000 + idCounter;
 };
+export const newStringId = (): string =>
+	`${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 export const getInitializedEducationData = (
 	educationInfo: IEducationInfo | null
 ): IEducationInfo => {
 	return {
-		id: educationInfo?.id ?? new Date().getMilliseconds(),
+		id: educationInfo?.id ?? newNumericId(),
 		education: educationInfo?.education ?? "",
 		university: educationInfo?.university ?? "",
 		course: educationInfo?.course ?? "",
@@ -73,7 +44,7 @@ export const getInitializedEmploymentInfo = (
 	employmentInfo: IEmploymentInfo | null
 ): IEmploymentInfo => {
 	return {
-		id: employmentInfo?.id ?? new Date().getMilliseconds(),
+		id: employmentInfo?.id ?? newNumericId(),
 		currentEmployer: employmentInfo?.currentEmployer ?? false,
 		employmenttype: employmentInfo?.employmenttype ?? "",
 		totalExperience: employmentInfo?.totalExperience ?? 0,
@@ -91,7 +62,7 @@ export const getInitializedProjectInfo = (
 	projectInfo: IProjectInfo | null
 ): IProjectInfo => {
 	return {
-		id: projectInfo?.id ?? new Date().getMilliseconds().toString(),
+		id: projectInfo?.id ?? newStringId(),
 		projectTitle: projectInfo?.projectTitle ?? "",
 		projectAssociation: projectInfo?.projectAssociation ?? "",
 		client: projectInfo?.client ?? "",
@@ -103,49 +74,6 @@ export const getInitializedProjectInfo = (
 		liveLink: projectInfo?.liveLink ?? "",
 		repositoryLink: projectInfo?.repositoryLink ?? "",
 	};
-};
-
-export const getInitializedSkillInfo = (skillInfo: ISkill | null): ISkill => {
-	return {
-		id: skillInfo?.id ?? new Date().getMilliseconds(),
-		skill: skillInfo?.skill ?? "",
-		softwareVersion: skillInfo?.softwareVersion ?? "",
-		lastUsed: skillInfo?.lastUsed ?? getTodaysDateISOFormat(),
-		usedFrom: skillInfo?.usedFrom ?? getTodaysDateISOFormat(),
-		usedTill: skillInfo?.usedTill ?? getTodaysDateISOFormat(),
-	};
-};
-
-export const tagEmploymentEducation = () => {
-	const storeData = store.getState();
-	const employmentList = storeData?.employmentInfo.map(
-		(info: IEmploymentInfo) => {
-			return {
-				label: `${info.jobTitle} - ${info.companyName}`,
-				value: `${info.jobTitle} - ${info.companyName}`,
-			};
-		}
-	);
-	const educationList = storeData?.education.map((info: IEducationInfo) => {
-		return {
-			label: `${info.course} - ${info.university}`,
-			value: `${info.course} - ${info.university}`,
-		};
-	});
-	const selfProject = {
-		label: "self-project",
-		value: "self-project",
-	};
-
-	return [...employmentList, ...educationList, selfProject];
-};
-
-export const totalWorkingExperience = () => {
-	const storeData = store.getState();
-	return storeData?.employmentInfo.reduce(
-		(curr, info) => curr + Math.abs(info.totalExperience),
-		0
-	);
 };
 
 export const getTodaysDateISOFormat = (): string => {

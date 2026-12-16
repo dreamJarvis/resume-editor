@@ -2,18 +2,25 @@
 
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
-import { PersonalInfo } from "./components/resume/personal/PersonalInfo";
-import { EducationalInfo } from "./components/resume/education/EducationalInfo";
-import { EmploymentInfo } from "./components/resume/employment/EmploymentInfo";
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom";
+import { ThemeProvider } from "@mui/material";
 import { PageNotFound } from "./Errors/PageNotFound";
 import { Provider } from "react-redux";
 import { store } from "./store";
 import App from "./App";
 import "./index.css";
-import { ProjectInfo } from "./components/resume/project/ProjectInfo";
-import { SkillInfo } from "./components/resume/skills/SkillInfo";
 import { ConvertToPDF } from "./components/resume/view/ConvertToPDF";
+import { AuthProvider } from "./auth/AuthContext";
+import { Login } from "./pages/auth/Login";
+import { Register } from "./pages/auth/Register";
+import { Dashboard } from "./pages/Dashboard";
+import { AtsReview } from "./pages/AtsReview";
+import { Jobs } from "./pages/Jobs";
+import { AiSettings } from "./pages/AiSettings";
+import { theme } from "./theme";
+
+/** The old one-page-per-section editor: those addresses now open the side panel. */
+const editAt = (section: string) => <Navigate to={`/resume-editor/?edit=${section}`} replace />;
 
 const root = ReactDOM.createRoot(
 	document.getElementById("root") as HTMLElement
@@ -21,29 +28,63 @@ const root = ReactDOM.createRoot(
 
 const appRouter = createBrowserRouter([
 	{
+		path: "/resume-editor/login",
+		element: <Login />,
+		errorElement: <PageNotFound />,
+	},
+	{
+		path: "/resume-editor/register",
+		element: <Register />,
+		errorElement: <PageNotFound />,
+	},
+	{
 		path: "/",
 		element: <App />,
 		errorElement: <PageNotFound />,
 		children: [
 			{
+				index: true,
+				element: <Navigate to='resume-editor/' replace />,
+			},
+			{
 				path: "resume-editor/",
-				element: <PersonalInfo />,
+				element: <Dashboard />,
+			},
+			{
+				path: "resume-editor/personal",
+				element: editAt("personal"),
+			},
+			{
+				path: "resume-editor/upload",
+				element: <Navigate to='/resume-editor/' replace />,
+			},
+			{
+				path: "resume-editor/review",
+				element: <AtsReview />,
+			},
+			{
+				path: "resume-editor/jobs",
+				element: <Jobs />,
+			},
+			{
+				path: "resume-editor/ai",
+				element: <AiSettings />,
 			},
 			{
 				path: "resume-editor/educational",
-				element: <EducationalInfo />,
+				element: editAt("education"),
 			},
 			{
 				path: "resume-editor/employment",
-				element: <EmploymentInfo />,
+				element: editAt("experience"),
 			},
 			{
 				path: "resume-editor/projects",
-				element: <ProjectInfo />,
+				element: editAt("projects"),
 			},
 			{
 				path: "resume-editor/skills",
-				element: <SkillInfo />,
+				element: editAt("skills"),
 			},
 			{
 				path: "resume-editor/convert_pdf",
@@ -55,8 +96,12 @@ const appRouter = createBrowserRouter([
 
 root.render(
 	<React.StrictMode>
-		<Provider store={store}>
-			<RouterProvider router={appRouter} />
-		</Provider>
+		<ThemeProvider theme={theme}>
+			<Provider store={store}>
+				<AuthProvider>
+					<RouterProvider router={appRouter} />
+				</AuthProvider>
+			</Provider>
+		</ThemeProvider>
 	</React.StrictMode>
 );
